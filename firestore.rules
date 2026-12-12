@@ -1,0 +1,48 @@
+rules_version = '2';
+
+// Firestore Security Rules — Cari Untung
+// Prinsip: setiap user hanya bisa membaca & menulis datanya sendiri di users/{uid}/...
+// Deploy: firebase deploy --only firestore:rules  (atau salin ke Firebase Console > Firestore > Rules)
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    function isNonNegativeNumber(v) {
+      return v is number && v >= 0;
+    }
+
+    match /users/{uid} {
+      allow read, write: if isOwner(uid);
+
+      match /products/{productId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && request.resource.data.nama is string
+          && request.resource.data.nama.size() > 0
+          && request.resource.data.nama.size() <= 60
+          && isNonNegativeNumber(request.resource.data.bahanBaku)
+          && isNonNegativeNumber(request.resource.data.jumlahProduksi);
+      }
+
+      match /sales/{saleId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && request.resource.data.qty is number
+          && request.resource.data.qty > 0
+          && request.resource.data.tanggal is string
+          && request.resource.data.tanggal.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+      }
+
+      match /simulations/{simId} {
+        allow read, write: if isOwner(uid);
+      }
+
+      match /mentorChats/{msgId} {
+        allow read, write: if isOwner(uid);
+      }
+    }
+  }
+}
